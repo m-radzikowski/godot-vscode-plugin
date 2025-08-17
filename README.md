@@ -28,8 +28,8 @@ Godot 3.2 or later.
 - GDScript (`.gd`) language features:
   - syntax highlighting
   - `ctrl+click` on any symbol to jump to its definition or **open its documentation**
-  - `ctrl+click` on `res://resource/path` links
-  - **hover previews on `res://resource/path` links**
+  - `ctrl+click` on `res://resource/path` and `uid://resourceuid` links
+  - **hover previews on `res://resource/path` and `uid://resourceuid` links**
   - **builtin code formatter**
   - autocompletions
   - full typed GDScript support

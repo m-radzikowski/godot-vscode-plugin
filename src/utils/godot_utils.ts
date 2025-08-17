@@ -157,32 +157,57 @@ export async function convert_uids_to_uris(uids: string[]): Promise<Map<string, 
 		return uris;
 	}
 
-	const files = await vscode.workspace.findFiles("**/*.uid", null);
+	const files = await vscode.workspace.findFiles("**/*.{uid,import,tscn}", null);
 
 	for (const file of files) {
-		const document = await vscode.workspace.openTextDocument(file);
-		const text = document.getText();
-		const match = text.match(/uid:\/\/([0-9a-z]*)/);
-		if (!match) {
+		const uid = await extract_uid(file);
+		if (!uid) {
 			continue;
 		}
 
-		const found_match = not_found_uids.indexOf(match[0]) >= 0;
-
-		const file_path = file.fsPath.substring(0, file.fsPath.length - ".uid".length);
-		if (!fs.existsSync(file_path)) {
+		const file_path = await get_main_file_path(file);
+		if (!file_path) {
 			continue;
 		}
 
 		const file_uri = vscode.Uri.file(file_path);
-		uidCache.set(match[0], file_uri);
+		uidCache.set(uid, file_uri);
 
-		if (found_match) {
-			uris.set(match[0], file_uri);
+		if (not_found_uids.includes(uid)) {
+			uris.set(uid, file_uri);
 		}
 	}
 
 	return uris;
+}
+
+async function extract_uid(file: vscode.Uri): Promise<string | null> {
+	const document = await vscode.workspace.openTextDocument(file);
+	if (file.fsPath.endsWith(".uid")) {
+		const match = document.getText().match(/uid:\/\/([0-9a-z]*)/);
+		return match ? match[0] : null;
+	} else if (file.fsPath.endsWith(".import")) {
+		const match = document.getText().match(/\nuid="(uid:\/\/([0-9a-z]*))"/);
+		return match ? match[1] : null;
+	} else if (file.fsPath.endsWith(".tscn")) {
+		const match = document.lineAt(0).text.match(/\[gd_scene .* uid="(uid:\/\/([0-9a-z]*))"\]/);
+		return match ? match[1] : null;
+	} else {
+		return null;
+	}
+}
+
+async function get_main_file_path(file: vscode.Uri): Promise<string | null> {
+	const suffix_length = file.fsPath.endsWith(".uid") || file.fsPath.endsWith(".import") 
+		? file.fsPath.split(".").pop().length + 1 
+		: 0;
+
+	if (suffix_length === 0) {
+		return file.fsPath;
+	}
+
+	const file_path = file.fsPath.substring(0, file.fsPath.length - suffix_length);
+	return fs.existsSync(file_path) ? file_path : null;
 }
 
 export async function convert_uid_to_uri(uid: string): Promise<vscode.Uri | undefined> {
