@@ -16,7 +16,7 @@ import {
 import { globals } from "../extension";
 import { ManagerStatus } from "../lsp";
 import { SceneParser } from "../scene_tools";
-import { createLogger, get_configuration } from "../utils";
+import { convert_uid_to_uri, createLogger, get_configuration } from "../utils";
 
 const log = createLogger("providers.inlay_hints");
 
@@ -155,6 +155,25 @@ export class GDInlayHintsProvider implements InlayHintsProvider {
 					hints.push(hint);
 				}
 			}
+
+			for (const match of text.matchAll(/"(uid:\/\/[0-9a-z]*)"\)?/g)) {
+				if (token.isCancellationRequested) {
+					break;
+				}
+
+				const uri = await convert_uid_to_uri(match[1]);
+				if (!uri) {
+					continue;
+				}
+
+				const end = document.positionAt(match.index + match[0].length);
+				const path = vscode.workspace.asRelativePath(uri);
+
+				const hint = new InlayHint(end, path, InlayHintKind.Type);
+				hint.paddingLeft = true;
+				hints.push(hint);
+			}
+
 			return hints;
 		}
 
